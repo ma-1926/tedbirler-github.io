@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiletSistem Pro</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --secondary: #10b981;
+            --bg: #f8fafc;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: var(--bg); }
+        header { background: var(--primary); color: white; padding: 25px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        nav { display: flex; justify-content: center; gap: 15px; background: white; padding: 15px; border-bottom: 2px solid #e2e8f0; }
+        nav button { cursor: pointer; border: 2px solid var(--primary); padding: 12px 25px; border-radius: 8px; background: white; color: var(--primary); font-weight: bold; font-size: 14px; transition: 0.3s; }
+        nav button:hover { background: var(--primary); color: white; }
+
+        .container { max-width: 900px; margin: 30px auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        .hidden { display: none; }
+        
+        h2 { border-left: 5px solid var(--primary); padding-left: 15px; color: #1e293b; }
+        input, select { width: 100%; padding: 14px; margin: 10px 0; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 16px; outline: none; }
+        input:focus { border-color: var(--primary); }
+        
+        .action-btn { width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold; margin-top: 15px; }
+        .action-btn:active { transform: scale(0.98); }
+
+        .seat-map-container { background: #f1f5f9; padding: 20px; border-radius: 12px; margin: 20px 0; text-align: center; }
+        .stage { width: 60%; height: 10px; background: #94a3b8; margin: 0 auto 30px; border-radius: 0 0 20px 20px; box-shadow: 0 5px 10px rgba(0,0,0,0.1); }
+        .seat-grid { display: grid; grid-template-columns: repeat(5, 50px); gap: 15px; justify-content: center; }
+        .seat { width: 50px; height: 50px; background: white; border: 2px solid #cbd5e1; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: bold; color: #64748b; transition: 0.2s; }
+        .seat:hover { border-color: var(--primary); color: var(--primary); }
+        .seat.selected { background: var(--secondary); border-color: var(--secondary); color: white; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.4); }
+
+        .ticket-box { background: #fff; border: 4px dashed #cbd5e1; padding: 40px; text-align: center; border-radius: 20px; position: relative; }
+        .ticket-box::before, .ticket-box::after { content: ''; position: absolute; width: 40px; height: 40px; background: var(--bg); border-radius: 50%; top: 50%; margin-top: -20px; }
+        .ticket-box::before { left: -25px; }
+        .ticket-box::after { right: -25px; }
+
+        .qr-area { width: 180px; height: 180px; background: #000; margin: 25px auto; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; }
+        .qr-inner { width: 100%; height: 100%; background: white; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 10px; box-sizing: border-box; }
+        .qr-pixel { background: black; }
+
+        #checkResult { margin-top: 25px; padding: 15px; border-radius: 8px; font-size: 18px; }
+        .success { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
+        .error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>BiletSistem Pro v1.2</h1>
+</header>
+
+<nav>
+    <button onclick="navigat('create')">1. Tədbir Yaradın</button>
+    <button onclick="navigat('shop')">2. Bilet Alın</button>
+    <button onclick="navigat('verify')">3. Giriş Nəzarəti</button>
+</nav>
+
+<div class="container">
+    
+    <section id="create">
+        <h2>Tədbir Yaradılması</h2>
+        <input type="text" id="evName" placeholder="Tədbirin Adı (məs: Caz Gecəsi)">
+        <select id="evCat">
+            <option value="Standart">Standart - 25 AZN</option>
+            <option value="Premium">Premium - 60 AZN</option>
+            <option value="VIP">VIP - 150 AZN</option>
+        </select>
+        <button class="action-btn" onclick="saveEvent()">Tədbiri Sistemi Əlavə Et</button>
+    </section>
+
+    <section id="shop" class="hidden">
+        <h2>Bilet Satışı</h2>
+        <div id="activeEvents"></div>
+
+        <div id="seatSelection" class="hidden">
+            <div class="seat-map-container">
+                <div class="stage">SƏHNƏ</div>
+                <div class="seat-grid" id="grid"></div>
+            </div>
+            <button class="action-btn" style="background: var(--secondary);" onclick="completePurchase()">Ödənişi Tamamla</button>
+        </div>
+    </section>
+
+    <section id="result" class="hidden">
+        <div class="ticket-box">
+            <h1 style="margin:0; color: var(--primary);">BİLET</h1>
+            <p style="color: #64748b; text-transform: uppercase; letter-spacing: 2px;">Rəsmi Giriş Sənədi</p>
+            <h2 id="resTitle" style="border:none; padding:0; margin: 20px 0;"></h2>
+            <div style="display:flex; justify-content: space-around; font-weight: bold;">
+                <div>Yaxınlıq: <br> <span id="resCat" style="color:var(--primary)"></span></div>
+                <div>Oturacaq: <br> <span id="resSeat" style="color:var(--primary)"></span></div>
+            </div>
+            <div class="qr-area">
+                <div class="qr-inner" id="qrGen"></div>
+            </div>
+            <p>DOĞRULAMA KODU: <br> <strong id="resCode" style="font-size: 22px;"></strong></p>
+        </div>
+        <button class="action-btn" onclick="navigat('shop')">Digər Biletlər</button>
+    </section>
+
+    <section id="verify" class="hidden">
+        <h2>Bilet Doğrulama Sistemi</h2>
+        <p>Biletin üzərindəki kodu daxil edin:</p>
+        <input type="text" id="inputCode" placeholder="Məs: BS-9842" style="text-align: center; font-size: 24px; text-transform: uppercase;">
+        <button class="action-btn" onclick="checkTicket()">Sistemdə Yoxla</button>
+        <div id="checkResult" class="hidden"></div>
+    </section>
+
+</div>
+
+<script>
+    let db = [];
+    let sales = [];
+    let temp = { name: '', cat: '', seat: null };
+
+    function navigat(id) {
+        document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function saveEvent() {
+        const name = document.getElementById('evName').value;
+        const cat = document.getElementById('evCat').value;
+        if(!name) return alert("Ad yazın");
+        db.push({ name, cat });
+        renderEvents();
+        navigat('shop');
+    }
+
+    function renderEvents() {
+        const div = document.getElementById('activeEvents');
+        div.innerHTML = db.length === 0 ? '<p>Tədbir yoxdur</p>' : db.map(e => `
+            <div style="padding:20px; border:2px solid #e2e8f0; border-radius:10px; margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;">
+                <div><strong>${e.name}</strong><br><small>${e.cat}</small></div>
+                <button onclick="startSeat('${e.name}', '${e.cat}')" style="background:var(--primary); color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer;">Seç</button>
+            </div>
+        `).join('');
+    }
+
+    function startSeat(name, cat) {
+        temp.name = name;
+        temp.cat = cat;
+        document.getElementById('seatSelection').classList.remove('hidden');
+        const grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        for(let i=1; i<=15; i++) {
+            const s = document.createElement('div');
+            s.className = 'seat';
+            s.innerText = i;
+            s.onclick = function() {
+                document.querySelectorAll('.seat').forEach(el => el.classList.remove('selected'));
+                this.classList.add('selected');
+                temp.seat = i;
+            };
+            grid.appendChild(s);
+        }
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    function completePurchase() {
+        if(!temp.seat) return alert("Oturacaq seçin");
+        const code = "BS-" + Math.floor(1000 + Math.random() * 9000);
+        const bilet = { ...temp, code };
+        sales.push(bilet);
+
+        document.getElementById('resTitle').innerText = bilet.name;
+        document.getElementById('resCat').innerText = bilet.cat;
+        document.getElementById('resSeat').innerText = bilet.seat;
+        document.getElementById('resCode').innerText = bilet.code;
+
+        const qr = document.getElementById('qrGen');
+        qr.innerHTML = '';
+        for(let i=0; i<16; i++) {
+            const p = document.createElement('div');
+            p.className = 'qr-pixel';
+            p.style.opacity = Math.random() > 0.5 ? '1' : '0';
+            qr.appendChild(p);
+        }
+
+        navigat('result');
+        temp.seat = null;
+    }
+
+    function checkTicket() {
+        const val = document.getElementById('inputCode').value.toUpperCase();
+        const found = sales.find(s => s.code === val);
+        const res = document.getElementById('checkResult');
+        res.classList.remove('hidden');
+
+        if(found) {
+            res.className = 'success';
+            res.innerHTML = `GİRİŞƏ İCAZƏ VERİLDİ! <br> ${found.name} - Yer: ${found.seat}`;
+        } else {
+            res.className = 'error';
+            res.innerHTML = `GİRİŞ QADAĞANDIR! <br> Bilet tapılmadı.`;
+        }
+    }
+</script>
+
+</body>
+</html>
